@@ -4,7 +4,7 @@ from maya import cmds
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog,
                                 QWidget, QVBoxLayout, 
-                                QPushButton, QMessageBox, QHBoxLayout, QLabel, QTabWidget, QSlider,)
+                                QPushButton, QMessageBox, QHBoxLayout, QLineEdit, QLabel, QTabWidget, QSlider,)
 
 from maya import OpenMayaUI as omui
 from shiboken6 import wrapInstance
@@ -31,10 +31,20 @@ class SvgConverterUI(QDialog):
         self.tabs = QTabWidget()
 
 
+        text_instruction = QLabel("Enter svg path")
+      
+
+        self.text = QLineEdit(self) #zone ou on va pouvoir écrire le chemin du fichier .json
+   
+
+
     #////////////// Création des boutons ////////////// 
 
         button_convert = QPushButton("Convert")
         button_retopo = QPushButton("Retopologize")
+
+        button_convert.clicked.connect(self.on_click_convert)
+        button_retopo.clicked.connect(self.on_click_retopo)
 
     #////////////// Création des sliders ////////////// 
 
@@ -47,7 +57,7 @@ class SvgConverterUI(QDialog):
 
 
     #////////////// création des onglets avec les widgets intégrés//////////////
-        self.create_tab("Import", [extrude_w, button_convert])
+        self.create_tab("Import", [text_instruction,self.text, extrude_w, button_convert])
         self.create_tab("Bevel", [bevel_fraction_w, bevel_segments_w])
         self.create_tab("Retopologize", [button_retopo])
 
@@ -55,41 +65,6 @@ class SvgConverterUI(QDialog):
         main_layout.addWidget(self.tabs)
 
 
-# ////////////// Fonctions importation du svg /////////////
-
-def select_path(self):
-    pass
-
-
-# ////////////// Fonctions Connect ////////////// 
-
-    def on_change_bevel(self):
-        # Note : pour lire la vraie valeur décimale de fraction, divisez par 100 :
-        # fraction = self.fraction_slider.value() / 100.0
-        pass
-
-    def on_change_extrude(self):
-        pass
-
-    def on_click_convert(self):
-        pass
-
-    def on_click_retopo(self):
-        pass
-
-
-# //////////////  Fonctions de creation de morceaux UI ////////////// 
-
-    def create_tab(self, titre, widgets):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-
-        for widget in widgets:
-            layout.addWidget(widget)
-
-        layout.addStretch()
-        self.tabs.addTab(tab, titre)
-        return tab
     def create_slider(self, name, minimum, maximum, value, divisor=1,connect=None):
         container = QWidget()
         row = QHBoxLayout(container)
@@ -117,3 +92,74 @@ def select_path(self):
         row.addWidget(value_label)
 
         return container, slider
+
+
+# ////////////// Fonctions importation du svg /////////////
+
+    def select_path(self):
+
+        svg_path = self.text.text().strip().strip('"')
+
+        if not svg_path:
+            QMessageBox.warning(self, "Warning", "No svg file path provided") 
+            self.text.setStyleSheet("background-color: #FF3232; color: #155724;") 
+            return False 
+
+        if not os.path.exists(svg_path):
+            QMessageBox.warning(self, "Warning", "Path not valid") 
+            self.text.setStyleSheet("background-color: #FF3232; color: #155724;") 
+            return False 
+
+        self.text.setStyleSheet("")
+        
+        if os.path.exists(svg_path):
+            self.text.setStyleSheet("background-color: #8EFFC1; color: #155724;")
+            return svg_path
+
+
+    def load_svg(self):
+
+        svg_path = self.select_path()
+        if not svg_path:
+            return  
+
+        base_extrude = self.extrude_slider.value()
+        try:
+            self.converter.create_poly(svg_path, base_extrude)
+        except Exception as e:
+            QMessageBox.critical(self, "error", "Convert failed")
+
+# ////////////// Fonctions Connect ////////////// 
+
+    def on_change_bevel(self, value=None):
+        
+        fraction = self.fraction_slider.value() / 100.0
+        # slider donne un chiffre rond donc on divise pour utiliser avec bevels
+
+
+        pass
+
+    def on_change_extrude(self, value=None):
+        pass
+
+    def on_click_convert(self):
+        self.load_svg()
+
+    def on_click_retopo(self):
+        pass
+
+
+# //////////////  Fonctions de creation de morceaux UI ////////////// 
+
+    def create_tab(self, titre, widgets):
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+
+        for widget in widgets:
+            layout.addWidget(widget)
+
+        layout.addStretch()
+        self.tabs.addTab(tab, titre)
+        return tab
+
+
