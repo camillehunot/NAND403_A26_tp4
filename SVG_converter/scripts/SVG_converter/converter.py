@@ -46,10 +46,24 @@ class Converter:
         pass
 
     def retopo(self, my_svg_node, max_poly):
-        cmds.setAttr(f"{my_svg_node}.deformableMesh", 1)
-        cmds.setAttr(f"{my_svg_node}.maxEdgeLength", 0.4)
+        if my_svg_node and cmds.objExists(my_svg_node):
+            cmds.setAttr(f"{my_svg_node}.deformableMesh", 1)
+            cmds.setAttr(f"{my_svg_node}.maxEdgeLength", 0.4)
+
+        if not self.svg_transform or not cmds.objExists(self.svg_transform):
+            return
         
-        cmds.delete(self.svg_transform, ch=True) #delete l'history avant remesh de base
-        
-        cmds.polyRetopo(self.svg_transform,targetFaceCount=max_poly,
-                        topologyCheck=True,replaceOriginal=True,preserveHardEdges=True)
+        # Apply retopology
+        retopo_node = cmds.polyRetopo(
+            self.svg_transform,
+            targetFaceCount=max_poly,
+            topologyCheck=True,
+            replaceOriginal=True,
+            preserveHardEdges=True
+        )
+        return retopo_node
+# -segments(-sg) , -offset(-o)
+
+#import maya.cmds as cmds
+
+#cmds.polyRetopo
