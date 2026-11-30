@@ -18,6 +18,7 @@ importlib.reload(ui).SvgConverterUI
 
 import importlib
 import converter
+
 importlib.reload(converter)
 
 def main(): #definition fonction main
