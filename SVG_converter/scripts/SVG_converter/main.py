@@ -22,6 +22,8 @@ import converter
 importlib.reload(converter)
 
 def main(): #definition fonction main
+
+    print("MAIN STARTED")
  
     global svg_converter_play #global permet que la variable svg_converter_play soit accessible partout, 
     try: 
@@ -36,7 +38,7 @@ def main(): #definition fonction main
 
     svg_converter_play.show()
 
- 
-main() 
+if __name__ == "__main__": 
+    main() 
 
 

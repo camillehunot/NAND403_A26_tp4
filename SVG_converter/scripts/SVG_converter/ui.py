@@ -156,7 +156,7 @@ class SvgConverterUI(QDialog):
         QMessageBox.critical(
             self,
             "Retopology error",
-            str(e)
+            f"Retopology failed:\n"
         )
     
 
