@@ -124,10 +124,17 @@ class SvgConverterUI(QDialog):
             return  
 
         base_extrude = self.extrude_slider.value()
+
         try:
             self.converter.create_poly(svg_path, base_extrude)
+
         except Exception as e:
-            QMessageBox.critical(self, "error", "Convert failed")
+             QMessageBox.critical(
+            self,
+            "Conversion error",
+            f"Convert failed:\n{e}"
+        )
+         #  QMessageBox.critical(self, "error", "Convert failed")
 
 # ////////////// Fonctions Connect ////////////// 
 
@@ -146,8 +153,12 @@ class SvgConverterUI(QDialog):
         self.load_svg()
 
     def on_click_retopo(self):
-        pass
-
+        QMessageBox.critical(
+            self,
+            "Retopology error",
+            str(e)
+        )
+    
 
 # //////////////  Fonctions de creation de morceaux UI ////////////// 
 
