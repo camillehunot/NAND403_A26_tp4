@@ -42,9 +42,11 @@ class SvgConverterUI(QDialog):
 
         button_convert = QPushButton("Convert")
         button_retopo = QPushButton("Retopologize")
+        button_remove_bevel = QPushButton("Remove Bevel")
 
         button_convert.clicked.connect(self.on_click_convert)
         button_retopo.clicked.connect(self.on_click_retopo)
+        button_remove_bevel.clicked.connect(self.on_click_remove_bevel)
 
     #////////////// Création des sliders ////////////// 
 
@@ -60,6 +62,7 @@ class SvgConverterUI(QDialog):
         self.create_tab("Import", [text_instruction,self.text, extrude_w, button_convert])
         self.create_tab("Bevel", [bevel_fraction_w, bevel_segments_w])
         self.create_tab("Retopologize", [button_retopo])
+        self.create_tab("Bevel", [button_remove_bevel])
 
     #////////////// mettre QTabWidget au layout principal //////////////
         main_layout.addWidget(self.tabs)
@@ -157,11 +160,32 @@ class SvgConverterUI(QDialog):
                 f"Apply bevels failed:\n{e}"
             )
 
+    def on_click_remove_bevel(self):
+        try:
+            self.converter.remove_bevels()
+        except Exception as e:
+            QMessageBox.critical(
+                self,
+                "Bevel error",
+                f"Remove bevel failed:\n{e}"
+            )
 
 
 
     def on_change_extrude(self, value=None):
-        pass
+
+        extrude_value = self.extrude_slider.value()
+        try:
+                
+            self.converter.apply_extrude(extrude_value)
+        
+        except Exception as e:
+            QMessageBox.critical(self,
+            "Extrude error",
+            f"Apply extrude failed:\n{e}")
+
+
+
     def on_click_convert(self):
         self.load_svg()
 
@@ -171,6 +195,7 @@ class SvgConverterUI(QDialog):
             "Retopology error",
             f"Retopology failed:\n"
         )
+
     
 
 # //////////////  Fonctions de creation de morceaux UI ////////////// 

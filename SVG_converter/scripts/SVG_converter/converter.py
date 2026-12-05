@@ -50,7 +50,7 @@ class Converter:
             cmds.setAttr(extrude_node + ".extrudeDistance", extrude)
 
         
-    def retopo(self, max_poly=0):
+    def retopo(self, density=15.0):
 
         if not self.svg_transform or not cmds.objExists(self.svg_transform):
             raise RuntimeError("No mesh to retopo.")
@@ -58,20 +58,32 @@ class Converter:
         if self.svg_node and cmds.objExists(self.svg_node):
             cmds.setAttr(self.svg_node + ".maxEdgeLength", 0.4)
 
+
+         # merge les vertex superposés 
+        cmds.polyMergeVertex(self.svg_transform, 
+                             distance=0.001, 
+                             alwaysMergeTwoVertices=False)
+
+        # calcul nombre de faces idéal selon surface du mesh
+        area = cmds.polyEvaluate(self.svg_transform, worldArea=True) or 10.0
+        smart_target = int(max(300, min(area * density, 25000)))
+
+        #  Lancer la retopo
         result = cmds.polyRetopo(
             self.svg_transform,
-            targetFaceCount=max_poly,
+            targetFaceCount=smart_target,
             replaceOriginal=True,
             preserveHardEdges=True
         )
 
-    # Ajuster les paramètres adaptatifs
+        # Ajuster paramètres adaptatifs
         retopo_node = result[0]
-
         cmds.setAttr(retopo_node + ".faceUniformity", 0.2)
         cmds.setAttr(retopo_node + ".topologyRegularity", 0.7)
         cmds.setAttr(retopo_node + ".anisotropy", 0.2)
 
+
+ 
         return result
 
     def disable_vertex_colors(self):
@@ -107,16 +119,50 @@ class Converter:
 
 
     def apply_bevels(self, fraction, segments):
-        selection = cmds.ls(selection=True)
-        if selection:
-            cmds.polyBevel3(selection, fraction=0.15, segments=3)
+        if not self.svg_transform or not cmds.objExists(self.svg_transform):
+            return
 
+        # Chercher si polyBevel3 existe déjà dans l'historique du mesh
+        historique = cmds.listHistory(self.svg_transform) or []
+        bevel_nodes = cmds.ls(historique, type="polyBevel3") or []
+
+        if bevel_nodes: # modifier si le bevels est déja la
+           
+            bevel_node = bevel_nodes[0]
+            cmds.setAttr(f"{bevel_node}.fraction", fraction)
+            cmds.setAttr(f"{bevel_node}.segments", segments)
+        else:
+            # Créer le bevel si aucun n'existe
+            cmds.polyBevel3(
+                self.svg_transform,
+                fraction=fraction,
+                segments=segments,
+                offsetAsFraction=True
+            )
+
+
+    def remove_bevels(self):
+        if not self.svg_transform or not cmds.objExists(self.svg_transform):
+            return
+
+        historique = cmds.listHistory(self.svg_transform) or []
+        bevel_nodes = cmds.ls(historique, type="polyBevel3") or []
+
+        if bevel_nodes:
+            cmds.delete(bevel_nodes)
    
     # --------------------------- Extrusion --------------------------- 
   
 
     def apply_extrude(self, extrude):
-        pass
+        if not self.svg_transform or not cmds.objExists(self.svg_transform):
+            return
+
+        historique = cmds.listHistory(self.svg_transform) or []
+        extrude_nodes = cmds.ls(historique, type="typeExtrude") or []
+
+        if extrude_nodes:
+            cmds.setAttr(f"{extrude_nodes[0]}.extrudeDistance", extrude)
 
 
   
