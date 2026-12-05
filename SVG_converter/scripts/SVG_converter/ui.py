@@ -154,11 +154,7 @@ class SvgConverterUI(QDialog):
             self.converter.apply_bevels(fraction, segments)
 
         except Exception as e:
-            QMessageBox.critical(
-                self,
-                "Bevels error",
-                f"Apply bevels failed:\n{e}"
-            )
+            QMessageBox.critical(self,"Bevels error",f"Apply bevels failed:\n{e}")
 
     def on_click_remove_bevel(self):
         try:
@@ -180,9 +176,7 @@ class SvgConverterUI(QDialog):
             self.converter.apply_extrude(extrude_value)
             
         except Exception as e:
-            QMessageBox.critical(self,
-            "Extrude error",
-            f"Apply extrude failed:\n{e}")
+            QMessageBox.critical(self,"Extrude error",f"Apply extrude failed:\n{e}")
 
 
 

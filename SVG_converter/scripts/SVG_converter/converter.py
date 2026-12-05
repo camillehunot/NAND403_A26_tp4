@@ -6,6 +6,7 @@ class Converter:
         super().__init__() 
         self.svg_node = None
         self.svg_transform = None
+        self.current_extrude = 10 
 
     def load_plugin(self): #le plugin qui permet d'utiliser les types   
         if not cmds.pluginInfo("Type", query=True, loaded=True):
@@ -79,81 +80,65 @@ class Converter:
 
         finally:
             cmds.undoInfo(closeChunk=True)
-               
-    def retopo(self, density=3.0):
-        cmds.undoInfo(openChunk=True)
-        try :
-            if not self.svg_transform or not cmds.objExists(self.svg_transform):
-                raise RuntimeError("No mesh to retopo.")
 
-            #Sauvegarder le bevel puis le retirer temporairement
-            historique = cmds.listHistory(self.svg_transform) or []
-            bevel_nodes = cmds.ls(historique, type="polyBevel3") or []
-            saved_bevel = None
-
-            if bevel_nodes:
-                saved_bevel = (cmds.getAttr(f"{bevel_nodes[0]}.fraction"),cmds.getAttr(f"{bevel_nodes[0]}.segments"))
-                cmds.delete(bevel_nodes)
-
-            # Supprimer l'ancien polyRetopo s'il existe
-            old_retopo = cmds.ls(historique, type="polyRetopo") or []
-            if old_retopo:
-                cmds.delete(old_retopo)
-
-            # merge vertex et recalculer la surface sible
-            cmds.polyMergeVertex(self.svg_transform, distance=0.001, alwaysMergeTwoVertices=False)
-            area = cmds.polyEvaluate(self.svg_transform, worldArea=True) or 10.0
-            target = int((area ** 0.5) * density)
-            smart_target = max(40, min(target, 600))
-
-            # faire la retopo sur le mesh 3D
-            result = cmds.polyRetopo(
-                self.svg_transform,
-                targetFaceCount=smart_target,
-                replaceOriginal=True,
-                preserveHardEdges=True
-            )
-
-            retopo_node = result[0]
-            cmds.setAttr(f"{retopo_node}.faceUniformity", 0.0)
-            cmds.setAttr(f"{retopo_node}.topologyRegularity", 0.7)
-            cmds.setAttr(f"{retopo_node}.anisotropy", 0.9)
-
-            # remettre les bevels s'il y en avait avant
-            if saved_bevel:
-                self.apply_bevels(saved_bevel[0], saved_bevel[1], create_if_missing=True)
-
-            return result
-
-        finally:
-            cmds.undoInfo(closeChunk=True)
 
     def remove_retopo(self):
-
         cmds.undoInfo(openChunk=True)
-        try :
-
-
+        try:
             if not self.svg_transform or not cmds.objExists(self.svg_transform):
                 return
 
             historique = cmds.listHistory(self.svg_transform) or []
             retopo_nodes = cmds.ls(historique, type="polyRetopo") or []
 
-            if retopo_nodes:
-                cmds.delete(retopo_nodes)
-            if not self.svg_transform or not cmds.objExists(self.svg_transform):
+            # Si aucune retopo on ne fait rien
+            if not retopo_nodes:
                 return
 
+            #Sauvegarder le bevel puis le retirer temporairement
+            bevel_nodes = cmds.ls(historique, type="polyBevel3") or []
+            saved_bevel = None
+            if bevel_nodes:
+                saved_bevel = (
+                    cmds.getAttr(f"{bevel_nodes[0]}.fraction"),
+                    cmds.getAttr(f"{bevel_nodes[0]}.segments"),
+                )
+                cmds.delete(bevel_nodes)
+
+            # Supprimer l'extrude actuel pour avoir face 2D de base
+            historique = cmds.listHistory(self.svg_transform) or []
+            extrude_nodes = cmds.ls(historique, type="polyExtrudeFace") or []
+            if extrude_nodes:
+                cmds.delete(extrude_nodes)
+
+            #Supprimer le node polyRetopo
             historique = cmds.listHistory(self.svg_transform) or []
             retopo_nodes = cmds.ls(historique, type="polyRetopo") or []
-
             if retopo_nodes:
                 cmds.delete(retopo_nodes)
 
+            # remettre l'extrude de base
+            cmds.polyExtrudeFacet(
+                self.svg_transform,
+                localTranslateZ=self.current_extrude,
+                divisions=1,
+                keepFacesTogether=True,
+            )
+
+            # Nettoyer les normales et l'affichage
+            cmds.polyNormal(self.svg_transform, normalMode=2, userNormalMode=0)
+            cmds.polySoftEdge(self.svg_transform, angle=35)
+            self.disable_vertex_colors()
+
+            #Remettre les bevels
+            if saved_bevel:
+                self.apply_bevels(
+                    saved_bevel[0], saved_bevel[1], create_if_missing=True
+                )
 
         finally:
             cmds.undoInfo(closeChunk=True)
+
 
     def disable_vertex_colors(self):
         # le bug visuel venait de couleur conservé dans les vertex, cette fonction corrige cela
@@ -175,6 +160,8 @@ class Converter:
     def create_poly(self, svg_path,extrude):
         cmds.undoInfo(openChunk=True)
         try : 
+
+            self.current_extrude = extrude
 
             self.load_plugin()
 
@@ -217,7 +204,7 @@ class Converter:
                 bevel_node = bevel_nodes[0]
                 cmds.setAttr(f"{bevel_node}.fraction", fraction)
                 cmds.setAttr(f"{bevel_node}.segments", segments)
-            else:
+            elif create_if_missing:
                 # Créer le bevel si aucun n'existe
                 cmds.polyBevel3(
                     self.svg_transform,
@@ -252,6 +239,7 @@ class Converter:
     def apply_extrude(self, extrude):
         cmds.undoInfo(openChunk=True)
         try:
+            self.current_extrude = extrude
             if not self.svg_transform or not cmds.objExists(self.svg_transform):
                 return
 
@@ -260,6 +248,78 @@ class Converter:
 
             if extrude_nodes:
                 cmds.setAttr(f"{extrude_nodes[0]}.localTranslateZ", extrude)
+
+        finally:
+            cmds.undoInfo(closeChunk=True)
+
+    # ---------------------------  retopo apres creation --------------------------- 
+            
+    def retopo(self, density=3.0):
+        cmds.undoInfo(openChunk=True)
+        try :
+            if not self.svg_transform or not cmds.objExists(self.svg_transform):
+                raise RuntimeError("No mesh to retopo.")
+
+            #Sauvegarder le bevel puis le retirer temporairement
+            historique = cmds.listHistory(self.svg_transform) or []
+            bevel_nodes = cmds.ls(historique, type="polyBevel3") or []
+            saved_bevel = None
+
+            if bevel_nodes:
+                saved_bevel = (cmds.getAttr(f"{bevel_nodes[0]}.fraction"),cmds.getAttr(f"{bevel_nodes[0]}.segments"))
+                cmds.delete(bevel_nodes)
+
+            # Supprimer l'extrude actuel s'il existe
+            historique = cmds.listHistory(self.svg_transform) or []
+            extrude_nodes = cmds.ls(historique, type="polyExtrudeFace") or []
+            if extrude_nodes:
+                cmds.delete(extrude_nodes)
+
+            # Supprimer l'ancien polyRetopo s'il existe
+            historique = cmds.listHistory(self.svg_transform) or []
+            old_retopo = cmds.ls(historique, type="polyRetopo") or []
+            if old_retopo:
+                cmds.delete(old_retopo)
+
+
+
+            # merge vertex et recalculer la surface sible
+            cmds.polyMergeVertex(self.svg_transform, distance=0.001, alwaysMergeTwoVertices=False)
+            area = cmds.polyEvaluate(self.svg_transform, worldArea=True) or 10.0
+            target = int((area ** 0.5) * density)
+            smart_target = max(40, min(target, 600))
+
+            # faire la retopo sur le mesh 3D
+            result = cmds.polyRetopo(
+                self.svg_transform,
+                targetFaceCount=smart_target,
+                replaceOriginal=True,
+                preserveHardEdges=True
+            )
+
+            retopo_node = result[0]
+            cmds.setAttr(f"{retopo_node}.faceUniformity", 0.0)
+            cmds.setAttr(f"{retopo_node}.topologyRegularity", 0.7)
+            cmds.setAttr(f"{retopo_node}.anisotropy", 0.9)
+
+            # remettre l'extrude 
+            cmds.polyExtrudeFacet(
+                self.svg_transform,
+                localTranslateZ=self.current_extrude,
+                divisions=1,
+                keepFacesTogether=True,
+            )
+
+            # Nettoyer les normales et l'affichage
+            cmds.polyNormal(self.svg_transform, normalMode=2, userNormalMode=0)
+            cmds.polySoftEdge(self.svg_transform, angle=35)
+            self.disable_vertex_colors()
+
+            # remettre les bevels s'il y en avait avant
+            if saved_bevel:
+                self.apply_bevels(saved_bevel[0], saved_bevel[1], create_if_missing=True)
+
+            return result
 
         finally:
             cmds.undoInfo(closeChunk=True)
