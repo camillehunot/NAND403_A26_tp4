@@ -12,7 +12,7 @@ class Converter:
                     cmds.loadPlugin("Type")
 
 
-    def create_svg_mesh(self, svg_path, extrude):
+    def create_svg_mesh(self, svg_path):
 
         cmds.CreatePolygonSVG()
 
@@ -42,12 +42,41 @@ class Converter:
     # Configurer le mode
         cmds.setAttr(self.svg_node + ".svgMode", 1)
 
+
+
+
     # Configurer l'extrusion
         extrude_nodes = cmds.ls(historique, type="typeExtrude") or []
 
         if extrude_nodes:
             extrude_node = extrude_nodes[0]
-            cmds.setAttr(extrude_node + ".extrudeDistance", extrude)
+            # ******** test extrude apres retopo cmds.setAttr(extrude_node + ".extrudeDistance", extrude)
+
+
+    def retopo_2d(self, density=3):
+        if not self.svg_transform or not cmds.objExists(self.svg_transform):
+            raise RuntimeError("No mesh to retopo.")
+
+        
+        cmds.polyMergeVertex(self.svg_transform, distance=0.001, alwaysMergeTwoVertices=False)
+
+        area = cmds.polyEvaluate(self.svg_transform, worldArea=True) or 10.0
+        smart_target = int((area ** 0.5) * density)
+        smart_target = max(30, min(smart_target, 400))
+
+        # 2. Retopologiser uniquement la face plate en 2D
+        result = cmds.polyRetopo(
+            self.svg_transform,
+            targetFaceCount=smart_target,
+            replaceOriginal=True,
+            preserveHardEdges=True
+        )
+
+        retopo_node = result[0]
+        cmds.setAttr(retopo_node + ".faceUniformity", 0.2)
+        cmds.setAttr(retopo_node + ".topologyRegularity", 0.7)
+        cmds.setAttr(retopo_node + ".anisotropy", 0.2)
+
 
         
     def retopo(self, density=15.0):
@@ -66,7 +95,8 @@ class Converter:
 
         # calcul nombre de faces idéal selon surface du mesh
         area = cmds.polyEvaluate(self.svg_transform, worldArea=True) or 10.0
-        smart_target = int(max(300, min(area * density, 25000)))
+        target = int((area ** 0.5) * density)
+        smart_target = max(150, min(target, 2000))
 
         #  Lancer la retopo
         result = cmds.polyRetopo(
@@ -78,9 +108,9 @@ class Converter:
 
         # Ajuster paramètres adaptatifs
         retopo_node = result[0]
-        cmds.setAttr(retopo_node + ".faceUniformity", 0.2)
+        cmds.setAttr(retopo_node + ".faceUniformity", 0.0) 
         cmds.setAttr(retopo_node + ".topologyRegularity", 0.7)
-        cmds.setAttr(retopo_node + ".anisotropy", 0.2)
+        cmds.setAttr(retopo_node + ".anisotropy", 0.9)
 
 
  
@@ -102,13 +132,23 @@ class Converter:
 
     #--------------------------- Fonction principale qui rassemble la création --------------------------- 
 
-    def create_poly(self, svg_path, extrude,):
+    def create_poly(self, svg_path,extrude):
 
         self.load_plugin()
 
-        self.create_svg_mesh(svg_path, extrude)
+        self.create_svg_mesh(svg_path)
 
-        self.retopo(200)
+        self.retopo_2d()
+
+        cmds.polyExtrudeFacet(
+            self.svg_transform,
+            localTranslateZ=extrude,
+            divisions=1,
+            keepFacesTogether=True
+        )
+
+        # assure que les normales sont correctes pour l'affichage
+        cmds.polyNormal(self.svg_transform, normalMode=2, userNormalMode=0, ch=False)
 
         self.disable_vertex_colors()
 
@@ -159,10 +199,9 @@ class Converter:
             return
 
         historique = cmds.listHistory(self.svg_transform) or []
-        extrude_nodes = cmds.ls(historique, type="typeExtrude") or []
+        extrude_nodes = cmds.ls(historique, type="polyExtrudeFacet") or []
 
         if extrude_nodes:
-            cmds.setAttr(f"{extrude_nodes[0]}.extrudeDistance", extrude)
-
+            cmds.setAttr(f"{extrude_nodes[0]}.localTranslateZ", extrude)
 
   
