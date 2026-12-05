@@ -1,29 +1,16 @@
-import os
-import sys
 import importlib
-
-# on a obtennue le fichier courrant : __file__
-absolute_file_path = os.path.abspath(__file__) #donner le path du fichier en cours
-#On trouve le path du folder
-absolute_folder_path = os.path.dirname(absolute_file_path)
-
-
-if absolute_folder_path not in sys.path:
-    sys.path.append(absolute_folder_path)
-
-#################################################################################
-
-import ui
-import converter
+from . import converter, ui
 
 importlib.reload(converter)
 importlib.reload(ui)
+
+svg_converter_play = None
 
 def main(): 
 
  
     global svg_converter_play
-    
+
     try: 
         svg_converter_play.close()
         svg_converter_play.deleteLater()
