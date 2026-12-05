@@ -2,9 +2,9 @@ import os
 import sys
 from maya import cmds
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QDialog,
-                                QWidget, QVBoxLayout, 
-                                QPushButton, QMessageBox, QHBoxLayout, QLineEdit, QLabel, QTabWidget, QSlider,)
+from PySide6.QtWidgets import (QDialog,QWidget, QVBoxLayout, QPushButton, 
+                               QMessageBox, QHBoxLayout, QLineEdit, QLabel, 
+                               QTabWidget, QSlider, QCheckBox, QFileDialog)
 
 from maya import OpenMayaUI as omui
 from shiboken6 import wrapInstance
@@ -22,6 +22,7 @@ class SvgConverterUI(QDialog):
     
         super().__init__(maya_main_window())
         self.setWindowTitle("SVG converter Tool")  
+        self.resize(400, 220)
         self.converter = variable_converter
 
         self.create_ui()
@@ -36,8 +37,27 @@ class SvgConverterUI(QDialog):
         text_instruction = QLabel("Enter svg path")
       
 
-        self.text = QLineEdit(self) #zone ou on va pouvoir écrire le chemin du fichier .json
-   
+
+    # ////////////// Champ de chemin + Bouton Browse //////////////
+        path_container = QWidget()
+        path_layout = QHBoxLayout(path_container)
+        path_layout.setContentsMargins(0, 0, 0, 0)
+
+        self.text = QLineEdit(self)
+        self.text.setPlaceholderText("Select or paste a .svg file path...")
+
+        button_browse = QPushButton("Browse...")
+        button_browse.clicked.connect(self.on_click_browse)
+
+        path_layout.addWidget(self.text)
+        path_layout.addWidget(button_browse)
+
+     #////////////// Création CheckBox ////////////// 
+
+        self.rename_checkbox = QCheckBox("Use filename as mesh name")
+        self.rename_checkbox.setChecked(False)
+
+
 
 
     #////////////// Création des boutons ////////////// 
@@ -60,10 +80,10 @@ class SvgConverterUI(QDialog):
                                                                     divisor=100, connect=self.on_change_bevel)   
         bevel_segments_w, self.segments_slider = self.create_slider("Segments", 1, 6, 2, 
                                                                     connect=self.on_change_bevel)
-
+    
 
     #////////////// création des onglets avec les widgets intégrés//////////////
-        self.create_tab("Import", [text_instruction,self.text, extrude_w, button_convert])
+        self.create_tab("Import", [text_instruction,path_container,self.rename_checkbox,extrude_w,button_convert])
         self.create_tab("Bevel", [bevel_fraction_w, bevel_segments_w,button_remove_bevel])
         self.create_tab("Retopologize", [button_retopo, button_cancel_retopo])
 
@@ -107,14 +127,29 @@ class SvgConverterUI(QDialog):
 
 # ////////////// Fonctions importation du svg /////////////
 
+    def on_click_browse(self):
+        # Ouvre l'explorateur de fichiers filtré sur les fichiers .svg
+        start_dir = os.path.dirname(self.text.text().strip().strip('"')) or ""
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select SVG File",
+            start_dir,
+            "SVG Files (*.svg);;All Files (*)"
+        )
+
+        if file_path:
+            self.text.setText(file_path)
+            self.select_path()  # Valide  en vert 
+
+
     def select_path(self):
 
         svg_path = self.text.text().strip().strip('"')
 
-        if not svg_path:
-            QMessageBox.warning(self, "Warning", "No svg file path provided") 
-            self.text.setStyleSheet("background-color: #FF3232; color: #155724;") 
-            return False 
+        if not svg_path.lower().endswith(".svg"):
+            QMessageBox.warning(self, "Warning", "Please select a .svg file")
+            self.text.setStyleSheet("background-color: #FF3232; color: #155724;")
+            return False
 
         if not os.path.exists(svg_path):
             QMessageBox.warning(self, "Warning", "Path not valid") 
@@ -135,9 +170,10 @@ class SvgConverterUI(QDialog):
             return  
 
         base_extrude = self.extrude_slider.value()
+        use_svg_name = self.rename_checkbox.isChecked()
 
         try:
-            self.converter.create_poly(svg_path, base_extrude)
+            self.converter.create_poly(svg_path, base_extrude, use_svg_name=use_svg_name)
 
         except Exception as e:
             QMessageBox.critical(self,"Conversion error",f"Convert failed:\n{e}")
