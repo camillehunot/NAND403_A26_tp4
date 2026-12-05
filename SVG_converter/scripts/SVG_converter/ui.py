@@ -82,11 +82,15 @@ class SvgConverterUI(QDialog):
         def on_value_changed(v):
             real_value = v / divisor
             value_label.setText(f"{real_value:g}")
+
+
+        def on_released():
             if connect:
+                real_value = slider.value() / divisor
                 connect(real_value)
 
         slider.valueChanged.connect(on_value_changed)
-
+        slider.sliderReleased.connect(on_released)
         row.addWidget(name_label)
         row.addWidget(slider)
         row.addWidget(value_label)
@@ -139,16 +143,25 @@ class SvgConverterUI(QDialog):
 # ////////////// Fonctions Connect ////////////// 
 
     def on_change_bevel(self, value=None):
-        
         fraction = self.fraction_slider.value() / 100.0
-        # slider donne un chiffre rond donc on divise pour utiliser avec bevels
+        segments = self.segments_slider.value()
+
+        try:
+        
+            self.converter.apply_bevels(fraction, segments)
+
+        except Exception as e:
+            QMessageBox.critical(
+                self,
+                "Bevels error",
+                f"Apply bevels failed:\n{e}"
+            )
 
 
-        pass
+
 
     def on_change_extrude(self, value=None):
         pass
-
     def on_click_convert(self):
         self.load_svg()
 

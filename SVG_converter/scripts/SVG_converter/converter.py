@@ -107,7 +107,9 @@ class Converter:
 
 
     def apply_bevels(self, fraction, segments):
-        pass
+        selection = cmds.ls(selection=True)
+        if selection:
+            cmds.polyBevel3(selection, fraction=0.15, segments=3)
 
    
     # --------------------------- Extrusion --------------------------- 
