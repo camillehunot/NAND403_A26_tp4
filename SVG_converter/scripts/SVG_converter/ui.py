@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (QDialog,
 
 from maya import OpenMayaUI as omui
 from shiboken6 import wrapInstance
+from PySide6.QtGui import QKeySequence, QShortcut
+
 
 
 def maya_main_window():
@@ -43,10 +45,12 @@ class SvgConverterUI(QDialog):
         button_convert = QPushButton("Convert")
         button_retopo = QPushButton("Retopologize")
         button_remove_bevel = QPushButton("Remove Bevel")
+        button_cancel_retopo = QPushButton("Cancel Retopologize")
 
         button_convert.clicked.connect(self.on_click_convert)
         button_retopo.clicked.connect(self.on_click_retopo)
         button_remove_bevel.clicked.connect(self.on_click_remove_bevel)
+        button_cancel_retopo.clicked.connect(self.on_click_remove_retopo)
 
     #////////////// Création des sliders ////////////// 
 
@@ -60,9 +64,9 @@ class SvgConverterUI(QDialog):
 
     #////////////// création des onglets avec les widgets intégrés//////////////
         self.create_tab("Import", [text_instruction,self.text, extrude_w, button_convert])
-        self.create_tab("Bevel", [bevel_fraction_w, bevel_segments_w])
-        self.create_tab("Retopologize", [button_retopo])
-        self.create_tab("Bevel", [button_remove_bevel])
+        self.create_tab("Bevel", [bevel_fraction_w, bevel_segments_w,button_remove_bevel])
+        self.create_tab("Retopologize", [button_retopo, button_cancel_retopo])
+
 
     #////////////// mettre QTabWidget au layout principal //////////////
         main_layout.addWidget(self.tabs)
@@ -136,12 +140,8 @@ class SvgConverterUI(QDialog):
             self.converter.create_poly(svg_path, base_extrude)
 
         except Exception as e:
-             QMessageBox.critical(
-            self,
-            "Conversion error",
-            f"Convert failed:\n{e}"
-        )
-         #  QMessageBox.critical(self, "error", "Convert failed")
+            QMessageBox.critical(self,"Conversion error",f"Convert failed:\n{e}")
+       
 
 # ////////////// Fonctions Connect ////////////// 
 
@@ -178,7 +178,7 @@ class SvgConverterUI(QDialog):
         try:
                 
             self.converter.apply_extrude(extrude_value)
-        
+            
         except Exception as e:
             QMessageBox.critical(self,
             "Extrude error",
@@ -189,14 +189,18 @@ class SvgConverterUI(QDialog):
     def on_click_convert(self):
         self.load_svg()
 
-    def on_click_retopo(self):
-        QMessageBox.critical(
-            self,
-            "Retopology error",
-            f"Retopology failed:\n"
-        )
 
-    
+    def on_click_retopo(self):
+        try:
+            self.converter.retopo()
+        except Exception as e:
+            QMessageBox.critical(self,"Retopology error",f"Retopology failed:\n{e}")
+
+    def on_click_remove_retopo(self):
+        try:
+            self.converter.remove_retopo()
+        except Exception as e:
+            QMessageBox.critical(self,"Retopology error",f"Remove retopo failed:\n{e}")
 
 # //////////////  Fonctions de creation de morceaux UI ////////////// 
 
