@@ -286,6 +286,48 @@ class Converter:
         finally:
             cmds.undoInfo(closeChunk=True)
 
+    def retopo_smart(self, density=3.0):
+        cmds.undoInfo(openChunk=True)
+        try :
+            if not self.svg_transform or not cmds.objExists(self.svg_transform):
+                raise RuntimeError("No mesh to retopo.")
+
+            # Supprimer l'ancien polyRetopo s'il existe
+            historique = cmds.listHistory(self.svg_transform) or []
+            old_retopo = cmds.ls(historique, type="polyRetopo") or []
+            if old_retopo:
+                cmds.delete(old_retopo)
+
+
+            # merge vertex et recalculer la surface sible
+            cmds.polyMergeVertex(self.svg_transform, distance=0.001, alwaysMergeTwoVertices=False)
+            area = cmds.polyEvaluate(self.svg_transform, worldArea=True) or 10.0
+            target = int((area ** 0.5) * density)
+            smart_target = max(40, min(target, 600))
+
+            # faire la retopo sur le mesh 3D
+            result = cmds.polyRetopo(
+                self.svg_transform,
+                targetFaceCount=smart_target,
+                replaceOriginal=True,
+                preserveHardEdges=True
+            )
+
+            retopo_node = result[0]
+            cmds.setAttr(f"{retopo_node}.faceUniformity", 0.0)
+            cmds.setAttr(f"{retopo_node}.topologyRegularity", 0.7)
+            cmds.setAttr(f"{retopo_node}.anisotropy", 0.9)
+
+            # Nettoyer les normales et l'affichage
+            cmds.polyNormal(self.svg_transform, normalMode=2, userNormalMode=0)
+            cmds.polySoftEdge(self.svg_transform, angle=35)
+            self.disable_vertex_colors()
+
+            
+            return result
+
+        finally:
+            cmds.undoInfo(closeChunk=True)
 
     def remove_retopo(self):
         cmds.undoInfo(openChunk=True)

@@ -11,12 +11,13 @@ def main():
  
     global svg_converter_play
 
-    try: 
-        svg_converter_play.close()
-        svg_converter_play.deleteLater()
-      
-    except Exception:
-        pass
+    if svg_converter_play is not None:
+        try: 
+            svg_converter_play.close()
+    
+        except Exception:
+    
+            pass
 
     variable_converter = converter.Converter()
     
@@ -26,5 +27,6 @@ def main():
 
 if __name__ == "__main__": 
     main() 
+
 
 

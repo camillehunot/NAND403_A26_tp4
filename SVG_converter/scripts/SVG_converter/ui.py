@@ -34,7 +34,6 @@ class SvgConverterUI(QDialog):
         self.tabs = QTabWidget()
 
 
-        text_instruction = QLabel("Enter svg path")
       
 
 
@@ -57,18 +56,22 @@ class SvgConverterUI(QDialog):
         self.rename_checkbox = QCheckBox("Use filename as mesh name")
         self.rename_checkbox.setChecked(False)
 
-
-
+    #////////////// Création des labels ////////////// 
+        text_instruction = QLabel("Enter svg path")
+        simple_retopo_label = QLabel("Simple : Can modify the relief of the mesh" )
+        smart_retopo_label = QLabel("Smart : Can add more subdivision if used with bevels" )
 
     #////////////// Création des boutons ////////////// 
 
         button_convert = QPushButton("Convert")
-        button_retopo = QPushButton("Retopologize")
+        button_retopo = QPushButton("Simple Retopologize")
+        button_smart_retopo = QPushButton("Smart Quad Retopologize")
         button_remove_bevel = QPushButton("Remove Bevel")
         button_cancel_retopo = QPushButton("Cancel Retopologize")
 
         button_convert.clicked.connect(self.on_click_convert)
         button_retopo.clicked.connect(self.on_click_retopo)
+        button_smart_retopo.clicked.connect(self.on_click_retopo_smart)
         button_remove_bevel.clicked.connect(self.on_click_remove_bevel)
         button_cancel_retopo.clicked.connect(self.on_click_remove_retopo)
 
@@ -85,7 +88,7 @@ class SvgConverterUI(QDialog):
     #////////////// création des onglets avec les widgets intégrés//////////////
         self.create_tab("Import", [text_instruction,path_container,self.rename_checkbox,extrude_w,button_convert])
         self.create_tab("Bevel", [bevel_fraction_w, bevel_segments_w,button_remove_bevel])
-        self.create_tab("Retopologize", [button_retopo, button_cancel_retopo])
+        self.create_tab("Retopologize", [simple_retopo_label, button_retopo,smart_retopo_label, button_smart_retopo, button_cancel_retopo])
 
 
     #////////////// mettre QTabWidget au layout principal //////////////
@@ -225,6 +228,12 @@ class SvgConverterUI(QDialog):
             self.converter.retopo()
         except Exception as e:
             QMessageBox.critical(self,"Retopology error",f"Retopology failed:\n{e}")
+
+    def on_click_retopo_smart(self):
+            try:
+                self.converter.retopo_smart()
+            except Exception as e:
+                QMessageBox.critical(self,"Retopology error",f"Retopology failed:\n{e}")
 
     def on_click_remove_retopo(self):
         try:
