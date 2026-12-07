@@ -58,7 +58,7 @@ class SvgConverterUI(QDialog):
 
     #////////////// Création des labels ////////////// 
         text_instruction = QLabel("Enter svg path")
-        simple_retopo_label = QLabel("Simple : Can modify the relief of the mesh" )
+        simple_retopo_label = QLabel("Simple : Can modify the relief of the mesh  if used with bevels" )
         smart_retopo_label = QLabel("Smart : Can add more subdivision if used with bevels" )
 
     #////////////// Création des boutons ////////////// 
