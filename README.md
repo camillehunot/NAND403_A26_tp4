@@ -21,9 +21,20 @@ Module Maya permettant de convertir un fichier SVG en mesh.
 
 #### Modification du mesh
 
+##### Modifier l'extrusion
+1. Le slider de l'onglet extrude est disponible avant et après la création du mesh.
+
 ##### Ajouter un Bevel
 1. Cliquer sur l'onglet **Bevel**
 2. Sélectionner la valeur de fractions du bevel à l'aide du slider.
 3. Sélectionner la quantité de segments à l'aide du bevel à l'aide du slider.
 
 >Note : Un bouton remove bevel est présent si vous souhaitez retirer les bevels
+
+##### Appliquer la retopologie
+1. Cliquer sur l'onglet **Retopologize**
+2. Cliquer sur l'option de retopo **simple** ou **smart**
+
+>Note : Le simple retopo permet de conserver un nombre minimal de faces dans la profondeur du mesh. Si utilisé avec des bevels le résultats peut être moins fidèle.
+
+>Note : Le smart retopo permet de conserver un résultat fidèle des meshs avec bevels. Attention la retopo smart est réinitialisé si l'on change l'extrusion.
