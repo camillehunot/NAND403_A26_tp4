@@ -134,9 +134,6 @@ class Converter:
                 
             self.disable_vertex_colors()
 
-          
-
-
             # Renommer le mesh à la toute fin si la case est true 
             if use_svg_name and self.svg_transform and cmds.objExists(self.svg_transform):
                 new_name = self.get_svg_name(svg_path)
@@ -169,13 +166,33 @@ class Converter:
                 cmds.setAttr(f"{bevel_node}.fraction", fraction)
                 cmds.setAttr(f"{bevel_node}.segments", segments)
             elif create_if_missing:
-                # Créer le bevel si aucun n'existe
-                cmds.polyBevel3(
-                    self.svg_transform,
-                    fraction=fraction,
-                    segments=segments,
-                    offsetAsFraction=True
+
+                # 1. Sélectionner toutes les arêtes du mesh
+                cmds.select(f"{self.svg_transform}.e[*]", replace=True)
+
+                # 2. Filtrer uniquement les arêtes ayant un angle entre 45° et 180° (les contours à 90°)
+                cmds.polySelectConstraint(
+                    mode=2,
+                    type=0x8000,  # 0x8000 correspond aux arêtes (edges)
+                    angle=True,
+                    anglebound=(45, 180),
                 )
+                hard_edges = cmds.ls(selection=True, flatten=True)
+
+                # 3. Réinitialiser la contrainte pour ne pas bloquer la sélection future dans Maya
+                cmds.polySelectConstraint(disable=True)
+
+                # 4. Appliquer le bevel uniquement sur ces arêtes
+                if hard_edges:
+                    cmds.polyBevel3(
+                        hard_edges,
+                        fraction=fraction,
+                        segments=segments,
+                        offsetAsFraction=True,
+                    )
+
+                # Resélectionner l'objet proprement
+                cmds.select(self.svg_transform, replace=True)
 
         finally:
             cmds.undoInfo(closeChunk=True)
@@ -288,24 +305,51 @@ class Converter:
 
     def retopo_smart(self, density=3.0):
         cmds.undoInfo(openChunk=True)
-        try :
+        try:
             if not self.svg_transform or not cmds.objExists(self.svg_transform):
                 raise RuntimeError("No mesh to retopo.")
 
-            # Supprimer l'ancien polyRetopo s'il existe
+            # trouver et save le bevel si actif 
             historique = cmds.listHistory(self.svg_transform) or []
-            old_retopo = cmds.ls(historique, type="polyRetopo") or []
-            if old_retopo:
-                cmds.delete(old_retopo)
+            bevel_nodes = cmds.ls(historique, type="polyBevel3") or []
+            saved_bevel = None
+            if bevel_nodes:
+                saved_bevel = (
+                    cmds.getAttr(f"{bevel_nodes[0]}.fraction"),
+                    cmds.getAttr(f"{bevel_nodes[0]}.segments"),
+                )
+                cmds.delete(bevel_nodes)
 
+            # Nettoyer l'historique (extrude, ancien retopo, merges) pour revenir à base retopo_2d
+            for node_type in ("polyExtrudeFace", "polyRetopo", "polyMergeVert", "polyTriangulate", "polyQuad"):
+                historique = cmds.listHistory(self.svg_transform) or []
+                nodes = cmds.ls(historique, type=node_type) or []
+                if nodes:
+                    cmds.delete(nodes)
 
-            # merge vertex et recalculer la surface sible
+            # remettre extrude
+            cmds.polyExtrudeFacet(
+                self.svg_transform,
+                localTranslateZ=self.current_extrude,
+                divisions=1,
+                keepFacesTogether=True,
+            )
+
+            # remettre le bevel s'il existait
+            if saved_bevel:
+                self.apply_bevels(saved_bevel[0], saved_bevel[1], create_if_missing=True)
+
+            # merge les sommets et marquer les arêtes dures 
             cmds.polyMergeVertex(self.svg_transform, distance=0.001, alwaysMergeTwoVertices=False)
+            cmds.polyNormal(self.svg_transform, normalMode=2, userNormalMode=0)
+            cmds.polySoftEdge(self.svg_transform, angle=30)
+
+            # Calculer densité cible 
             area = cmds.polyEvaluate(self.svg_transform, worldArea=True) or 10.0
             target = int((area ** 0.5) * density)
-            smart_target = max(40, min(target, 600))
+            smart_target = max(60, min(target, 1200))
 
-            # faire la retopo sur le mesh 3D
+            # 7. start polyRetopo en lock les aretes dures
             result = cmds.polyRetopo(
                 self.svg_transform,
                 targetFaceCount=smart_target,
@@ -318,12 +362,21 @@ class Converter:
             cmds.setAttr(f"{retopo_node}.topologyRegularity", 0.7)
             cmds.setAttr(f"{retopo_node}.anisotropy", 0.9)
 
-            # Nettoyer les normales et l'affichage
-            cmds.polyNormal(self.svg_transform, normalMode=2, userNormalMode=0)
+            # corriger les n-gone : on triangulate et apr`s en met en quad`
+            cmds.select(self.svg_transform, replace=True)
+            cmds.polySelectConstraint(mode=3, type=0x0008, size=3)
+            ngons = cmds.ls(selection=True, flatten=True)
+            cmds.polySelectConstraint(disable=True)
+
+            if ngons:
+                cmds.polyTriangulate(ngons)
+                cmds.polyQuad(self.svg_transform, angle=30, keepGroupBorder=True)
+
+            # clean les vertex color
             cmds.polySoftEdge(self.svg_transform, angle=35)
             self.disable_vertex_colors()
+            cmds.select(self.svg_transform, replace=True)
 
-            
             return result
 
         finally:
