@@ -3,7 +3,7 @@ from maya import mel
 
 
 def create_shelf():
-    shelf_name = "SVG Converter"
+    shelf_name = "SVG_Converter"
     top_shelf = mel.eval("$tmp = $gShelfTopLevel")
 
     if cmds.shelfLayout(shelf_name, exists=True):
@@ -18,7 +18,6 @@ def create_shelf():
         label="SVG_converter",
         annotation="Ouvrir SVG convertor",
         image1="svg_converter.png",
-        imageOverlayLabel="SVG",
         command="import SVG_converter; SVG_converter.main()",
         sourceType="python",
     )
